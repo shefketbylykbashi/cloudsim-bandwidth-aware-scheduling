@@ -1,0 +1,36 @@
+CloudSim 7.0.1 · NetworkExample4 · Grupi 12
+Muhamed Zahiri dhe Shefket Bylykbashi
+
+Nxirrni të gjithë përmbajtjen e ZIP-it dhe hapni dosjen CloudSim-Lab2.
+Të dyja mënyrat e nisjes përfshijnë Java 21 dhe punojnë pa internet.
+
+Windows x64
+Klikoni dy herë mbi run.bat. Mbajeni dosjen runtime pranë tij.
+Pas simulimit, shtypni një tast për të mbyllur dritaren.
+Hapni dosjen output për skedarët e rinj.
+
+Mac me Apple silicon dhe macOS 15 ose version më të ri
+Klikoni dy herë mbi CloudSim Lab.app. Simulimi nis automatikisht.
+Zgjidhni Shqip nga menyja me glob. Përdorni menynë e eksportit
+për të ruajtur rezultatet në formatin CSV.
+
+Nisja nga terminali
+Në çdo sistem me Java 21 mund të nisni simulimin edhe nga terminali
+në dosjen e projektit me komandën java -jar CloudSim-Lab2.jar
+
+Rezultatet
+
+summary.csv   12 ekzekutime për katër skenarë dhe tri politika
+tasks.csv     411 regjistrime me kohët e secilës punë
+
+Nr. tregon numrin e punëve. Transferimi dhe Mesatarja tregojnë kohën
+mesatare të transferimit dhe të përfundimit. Fundi tregon çastin kur
+përfundoi puna e fundit. Të gjitha kohët janë në sekonda të simuluara.
+
+ROUND_ROBIN   Alternimi i rrugëve A dhe B
+BANDWIDTH     Zgjedhja sipas brezit, vonesës dhe kërkesës për procesor
+AGING         E njëjta politikë me përparësi pas 2 sekondash pritjeje
+
+Çdo nisje me run.bat zëvendëson dy skedarët CSV në output.
+Rezultatet e raportit mbeten në results. Raporti, diagramet dhe
+prezantimi janë në docs. Kodi i simulimit është në src/main/java/lab12.

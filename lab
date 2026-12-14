@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+cache="$PWD/.tools"
+mkdir -p "$cache"
+if [ -x "$cache/jdk/Contents/Home/bin/java" ]; then
+    export JAVA_HOME="$cache/jdk/Contents/Home"
+fi
+if [ -n "${JAVA_HOME:-}" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
+if ! java -version 2>&1 | grep -q 'version "21\.'; then
+    echo 'Select JDK 21 using JAVA_HOME before running this project.' >&2
+    exit 1
+fi
+fetch() {
+    file="$cache/$1"
+    if [ ! -f "$file" ]; then
+        curl -fsSL --retry 2 "$2" -o "$file.part"
+        mv "$file.part" "$file"
+    fi
+    echo "$3  $file" | shasum -a 256 -c -
+    tar -xzf "$file" -C "$cache"
+}
+mvn="$cache/apache-maven-3.9.11/bin/mvn"
+if [ ! -x "$mvn" ]; then
+    fetch maven.tar.gz https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.tar.gz 4b7195b6a4f5c81af4c0212677a32ee8143643401bc6e1e8412e6b06ea82beac
+fi
+build() {
+    "$mvn" -B -ntp "-Dmaven.repo.local=$cache/repository" "$@"
+}
+if [ ! -f "$cache/repository/org/cloudbus/cloudsim/cloudsim-examples/7.0.1/cloudsim-examples-7.0.1.jar" ]; then
+    fetch cloudsim.tar.gz https://codeload.github.com/Cloudslab/cloudsim/tar.gz/refs/tags/7.0.1 a52cefe6c9578befa0f419dfdac3c4ae22d7ed7e7594570d1e8c444bb214f830
+    build -q -f "$cache/cloudsim-7.0.1/pom.xml" -Dmaven.test.skip=true install
+fi
+case "${1:-run}" in
+    jar)
+        build -q test
+        root="$PWD"
+        stage=$(mktemp -d "$root/target/standalone.XXXXXX")
+        mkdir -p "$stage/META-INF"
+        (
+            cd "$stage"
+            jar xf "$cache/repository/org/cloudbus/cloudsim/cloudsim/7.0.1/cloudsim-7.0.1.jar" org META-INF/maven
+            cp "$cache/cloudsim-7.0.1/documentation/src/main/resources/license.txt" META-INF/CloudSim-LICENSE.txt
+            jar cf META-INF/cloudsim-7.0.1-sources.jar -C "$cache/cloudsim-7.0.1/modules/cloudsim/src/main/java" .
+            jar --create --file "$root/target/CloudSim-Lab2.jar" --main-class lab12.Standalone \
+                -C "$root/target/classes" lab12 org META-INF
+        )
+        cp target/CloudSim-Lab2.jar CloudSim-Lab2.jar
+        ;;
+    original) build -q exec:java -Dentry=org.cloudbus.cloudsim.examples.network.NetworkExample4 ;;
+    test) build test ;;
+    run) build -q compile exec:java "-Dexec.args=\"${2:-results}\" ${3:-2.0}" ;;
+    *) echo "Usage: ./lab [original|test|jar|run [output-directory [aging-seconds]]]" >&2; exit 2 ;;
+esac
