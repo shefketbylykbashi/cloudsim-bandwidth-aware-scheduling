@@ -6,19 +6,29 @@ This is a Java extension of the [CloudSim 7.0.1 NetworkExample4](https://github.
 
 ## Nisja e shpejtë
 
-Nxirrni të gjithë përmbajtjen e arkivit `CloudSim-Lab2-Grupi12-Final.zip` dhe hapni dosjen `CloudSim-Lab2`. Të dyja mënyrat e nisjes përfshijnë Java 21 dhe punojnë pa internet.
+### Nga repoja e klonuar
 
-- **Windows x64** — Klikoni dy herë mbi `run.bat`. Mbajeni dosjen `runtime` pranë tij. Rezultatet ruhen në `output`.
-- **Mac me Apple silicon, macOS 15 ose më i ri** — Hapni `CloudSim Lab.app` për të parë simulimin në ndërfaqen SwiftUI. Përdorni menynë e eksportit për të ruajtur rezultatet.
-
-Në macOS, Linux ose Windows me Java 21 të instaluar mund të përdorni edhe terminalin nga dosja e projektit.
+Repoja përmban `CloudSim-Lab2.jar`, i cili përfshin simulatorin dhe bibliotekën CloudSim 7.0.1. Mjafton Java 21 e instaluar. Nuk nevojitet Maven ose internet.
 
 ```sh
+git clone <url-e-repos>
+cd CloudSim-Lab2
 java -jar CloudSim-Lab2.jar
 java -jar CloudSim-Lab2.jar output-1s 1.0
 ```
 
-Komanda e parë krijon ose zëvendëson `output/summary.csv` dhe `output/tasks.csv` me pragun 2 sekonda. Komanda e dytë përdor pragun 1 sekondë dhe ruan rezultatet në dosjen `output-1s`. Dosja `results` përmban të dhënat e raportit.
+Komanda e parë krijon ose zëvendëson `output/summary.csv` dhe `output/tasks.csv` me pragun 2 sekonda. Komanda e dytë përdor pragun 1 sekondë dhe ruan rezultatet në dosjen `output-1s`. Dosja `results` përmban të dhënat e raportit. Rezultatet e komandës së parë duhet të jenë identike me `results/summary.csv` dhe `results/tasks.csv`.
+
+Në Windows mund të klikoni dy herë edhe mbi `run.bat`. Ai përdor Java 21 nga `JAVA_HOME` ose `PATH`. Kontrolloni versionin me `java -version`.
+
+Për ta ndërtuar projektin nga kodi burimor, shihni [Build and run from source](#build-and-run-from-source).
+
+### Nga arkivi ZIP
+
+Arkivi `CloudSim-Lab2-Grupi12-Final.zip` përfshin Java 21 dhe punon pa internet. Ky arkiv nuk është në repo, sepse runtime-i i Java-s është rreth 100 MB. Nxirrni të gjithë përmbajtjen e arkivit dhe hapni dosjen `CloudSim-Lab2`.
+
+- **Windows x64** — Klikoni dy herë mbi `run.bat`. Mbajeni dosjen `runtime` pranë tij. Rezultatet ruhen në `output`.
+- **Mac me Apple silicon, macOS 15 ose më i ri** — Hapni `CloudSim Lab.app` për të parë simulimin në ndërfaqen SwiftUI. Përdorni menynë e eksportit për të ruajtur rezultatet.
 
 ## Build and run from source
 

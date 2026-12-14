@@ -1,0 +1,9 @@
+* text=auto
+lab text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.pdf binary
+*.docx binary
+*.pptx binary
+*.icns binary
