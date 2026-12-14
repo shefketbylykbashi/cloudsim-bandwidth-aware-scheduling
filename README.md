@@ -4,6 +4,83 @@ Muhamed Zahiri and Shefket Bylykbashi
 
 This is a Java extension of the [CloudSim 7.0.1 NetworkExample4](https://github.com/Cloudslab/cloudsim/blob/7.0.1/modules/cloudsim-examples/src/main/java/org/cloudbus/cloudsim/examples/network/NetworkExample4.java) experiment. One datacenter, one host and one VM receive input files over two independent links defined in Java. All times are simulated seconds.
 
+The full report is [`docs/Raporti.pdf`](docs/Raporti.pdf) (Albanian). All figures are in [`docs/figurat/`](docs/figurat/) as vector PDF and 300-dpi PNG files.
+
+## Research summary
+
+**Problem.** Each job (cloudlet) must first send its input file to the datacenter over one of two links, then run on a single FIFO CPU. The links pull in opposite directions:
+
+| Link | Bandwidth $B_\ell$ | Propagation $\lambda_\ell$ | Transfer time $D_{j\ell}$ |
+|---|---|---|---|
+| A | 20 Mb/s | 10 ms | $8S_j/(20\cdot10^6) + 0.010$ |
+| B | 100 Mb/s | 90 ms | $8S_j/(100\cdot10^6) + 0.090$ |
+
+When both links are idle, they break even at $S^* = (\lambda_B-\lambda_A)\cdot10^6 / \bigl(8(1/B_A - 1/B_B)\bigr) = 250$ kB. Below $S^*$ link A is faster; above it, link B. A job's completion time splits into four parts:
+
+$$F_j = C_j - a_j = W^L_j + (\tau_{j\ell} + \lambda_\ell) + W^C_j + p_j$$
+
+These are the wait for a link, the transfer, the wait for the CPU and the execution. With release dates and two links, the offline problem is NP-hard: it contains $1|r_j|\sum C_j$ and $Q2||C_{\max}$.
+
+**Algorithm (BA-EFT).** At each `DISPATCH` event, the scheduler predicts the finish time $\hat C_{j\ell}$ of every pair of a waiting job and a free link. It does so by replaying the CPU's FIFO queue of jobs already sent. It then sends the pair with the earliest predicted finish, breaking ties by the earlier arrival at the datacenter. The prediction is a lower bound on the real finish. It is exact unless a job sent later overtakes the job at the datacenter. With aging, once the oldest waiting job has waited $\theta$ seconds ($\theta = 2$ s by default), it alone is sent on its best free link.
+
+**Architecture.** The upper two layers are the group's code; CloudSim is unchanged:
+
+```mermaid
+flowchart TB
+  subgraph Experiment["Experiment layer (lab12)"]
+    W[Workloads / Job] --> N[NetworkExample4] --> R[Results / Measurement]
+  end
+  subgraph Policy["Policy layer (lab12)"]
+    B[SchedulingBroker extends DatacenterBroker] --> S[Scheduler: RR / BA-EFT / aging]
+    B --> IA[Ingress_A extends SimEntity]
+    B --> IB[Ingress_B extends SimEntity]
+  end
+  subgraph CloudSim["CloudSim 7.0.1 (unchanged)"]
+    T[NetworkTopology: adds latency only] --> DC[Datacenter_0] --> H[Host_0: 1 PE x 1000 MIPS] --> V[Vm_0: CloudletSchedulerSpaceShared]
+  end
+  IA -- "after serialization: CLOUDLET_SUBMIT" --> T
+  IB -- "after serialization: CLOUDLET_SUBMIT" --> T
+  V -- CLOUDLET_RETURN --> B
+```
+
+CloudSim's `SimEntity.send` adds only the propagation latency from the topology; it stores the link bandwidth but does not use it to time events. The broker therefore holds a link busy for the serialization time $\tau$. After that, it hands the job to that link's `Ingress` entity, and CloudSim adds $\lambda$ exactly once.
+
+### Main results
+
+The table shows mean completion time $\bar F$ and makespan $C_{\max}$ in seconds, from `results/summary.csv`:
+
+| Scenario | RR | BA-EFT | BA-EFT + aging | Best change vs RR |
+|---|---|---|---|---|
+| Small files | 4.470 / 9.618 | 3.836 / 9.617 | 3.836 / 9.617 | −14.19% $\bar F$ |
+| Large files | 10.622 / 31.810 | 5.727 / 12.448 | 5.919 / 11.910 | −46.09% $\bar F$, −62.56% $C_{\max}$ |
+| Mixed | 7.190 / 22.360 | 3.691 / 9.619 | 3.691 / 9.618 | −58.85% transfer, −48.67% $\bar F$ |
+| Stream | 5.384 / 17.710 | 2.082 / 8.943 | 3.217 / 8.942 | −61.33% $\bar F$ |
+
+Key findings:
+
+- **Near-optimal results.** The lower bounds use SRPT on the CPU, an assignment bound on the network, and an exact two-link partition for makespan. Against them, BA-EFT is optimal for mean completion time in the stream scenario under the nominal model, and optimal for makespan in the small, mixed and stream scenarios. Its largest gap is 12.0% for $\bar F$ and 18.5% for $C_{\max}$. Round-robin is up to 156.7% and 202.7% away ([figure](docs/figurat/fig09-hendeku.pdf)).
+- **The cost of aging.** With $\theta = 2$ s, the 12 MB stream job waits at most 2.00 s for a link instead of 4.24 s. The mean completion time rises by 54.50%.
+- **Threshold sweep.** The sweep ran the unchanged JAR at 17 values of $\theta$. In the stream scenario it traces a monotone trade-off (Pareto frontier); in the large and mixed scenarios the effect is not monotone, in line with Graham's scheduling anomalies ([figure](docs/figurat/fig10-ndjeshmeria.pdf), `results/threshold-sweep.csv`).
+- **Prediction errors.** Every prediction error comes from overtaking: a small file sent later on the 10 ms link reaches the CPU before a file sent earlier on the 90 ms link. Jobs that are not overtaken stay within 27 ms of the prediction. That gap comes from CloudSim rounding the remaining work down to whole MI.
+
+### Verification
+
+- The code compiles with `-Xlint:all` with no warnings. All 9 JUnit tests pass on Java 21 and Java 25.
+- Two builds reproduce the results bit for bit: the committed JAR and a fresh build from source. SHA-256 of `summary.csv`: `01cf2719822a2326a4d1dd50a094df87e60bbfa15f49cf621321d6a131e7b530`. SHA-256 of `tasks.csv`: `bd96ac0b5f21b150797c789918f8ff274e221e77245ffcc7e1bd6dedb033f9e2`.
+- An independent Python re-implementation of the three policies, `analysis/oracle.py`, matches all 411 CloudSim decisions. It agrees on the link, the dispatch time, the predicted finish, the arrival time at the datacenter and the CPU order.
+
+### Analysis tools
+
+These scripts only read results. The main experiment is never re-run. `sweep.py` calls the unchanged JAR once for each threshold.
+
+```sh
+pip install -r analysis/requirements.txt
+python analysis/oracle.py results   # independent re-implementation, checked against results/
+python analysis/metrics.py results/tasks.csv   # percentiles, slowdown, Jain index, lower bounds, gaps
+python analysis/sweep.py       # threshold sweep → results/threshold-sweep.csv
+python analysis/figures.py     # every figure → docs/figurat/
+```
+
 ## Nisja e shpejtë
 
 ### Nga repoja e klonuar
